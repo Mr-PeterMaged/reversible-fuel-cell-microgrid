@@ -1,0 +1,39 @@
+component bridge
+% Three-Phase Bridge
+% Ideal two-level converter: each gate connects its phase to + (1) or - (0).
+inputs
+    g = {[0 0 0], '1'};   % g:left
+end
+nodes
+    p = foundation.electrical.electrical; % +:left
+    m = foundation.electrical.electrical; % -:left
+    a = foundation.electrical.electrical; % a:right
+    b = foundation.electrical.electrical; % b:right
+    c = foundation.electrical.electrical; % c:right
+end
+parameters
+    Ron = {3e-3, 'Ohm'};  % Switch resistance
+end
+variables
+    ia = {0, 'A'};
+    ib = {0, 'A'};
+    ic = {0, 'A'};
+    ip = {0, 'A'};
+end
+branches
+    ia : m.i -> a.i;
+    ib : m.i -> b.i;
+    ic : m.i -> c.i;
+    ip : p.i -> m.i;
+end
+equations
+    let
+        v = p.v-m.v;
+    in
+        a.v-m.v == g(1)*v-Ron*ia;
+        b.v-m.v == g(2)*v-Ron*ib;
+        c.v-m.v == g(3)*v-Ron*ic;
+        ip == g(1)*ia+g(2)*ib+g(3)*ic;
+    end
+end
+end

@@ -1,0 +1,7 @@
+function x = verify_simscape()
+%VERIFY_SIMSCAPE  Three spring days in Madrid: hourly model against day_model.slx.
+w = load_city('Madrid'); z = struct('pv',1000,'bat',0,'ely',400,'tank',400,'rev',1,'grid',1,'goal',0,'load',30); r = simulate_microgrid(w,z); c = cell_params(); n = 72; k = 24*100+(1:n); g = r.log(k,:); s = r.log(k(1)-1,:); Ac = 1000; Ns = r.A/Ac;
+wx = [(0:n)'*3600 [g(:,3);0]*1000 w.T([k k(end)])+273.15]; load_system(fullfile(fileparts(mfilename('fullpath')),'day_model.slx')); in = Simulink.SimulationInput('day_model'); for q = {'c',c;'z',z;'wx',wx;'T0',s(6)+273.15;'m0',s(4);'Ns',Ns;'Ac',Ac}', in = in.setVariable(q{1},q{2}); end
+o = sim(in); [t,j] = unique(o.tout,'last'); y = o.yout(j,:); H = y(:,2)-s(4); hr = cumsum(g(:,7)); a = interp1(t,H,(1:n)'*3600); x.h2 = 100*max(abs(a-hr))/max(abs(hr)); Tm = interp1(t,y(:,1),(1:n)'*3600-1)-273.15; x.temp = rms(Tm-g(:,6)); x.max = max(y(:,1))-273.15; x.moved = [sum(max(g(:,7),0)) sum(min(g(:,7),0))]; close_system('day_model',0);
+f = figure('Visible','off','Position',[0 0 950 480]); subplot(2,1,1); stairs((0:n)/24,wx(:,2)/1000); grid on; ylabel('Stack power (kW)'); title('Three days: hydrogen made by day, power by night'); subplot(2,1,2); yyaxis left; plot(t/86400,H,(1:n)/24,hr,'k.'); ylabel('Hydrogen (kg)'); yyaxis right; plot(t/86400,y(:,1)-273.15); ylabel('Stack (C)'); grid on; xlabel('Day'); legend('Simscape','Hourly model','Temperature','Location','best'); print(f,'-dpng','-r130','results/days.png');
+end

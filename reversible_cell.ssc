@@ -1,0 +1,54 @@
+component reversible_cell
+% Reversible Fuel Cell
+% PEM stack that makes hydrogen when current enters + and electricity when it leaves.
+nodes
+    p = foundation.electrical.electrical; % +:left
+    n = foundation.electrical.electrical; % -:left
+    H = foundation.thermal.thermal;       % H:right
+end
+inputs
+    pr = {10, '1'};       % bar:left
+end
+outputs
+    h2 = {0, 'kg/s'};     % H2:right
+end
+parameters
+    cells = {100, '1'};       % Cells in series
+    A = {1000, 'cm^2'};   % Cell area
+    i0 = {1e-3, 'A/cm^2'}; % Exchange current density
+    al = {0.5, '1'};      % Transfer coefficient
+    R0 = {0.15, 'Ohm*cm^2'}; % Area resistance at 60 C
+    Rt = {1300, 'K'};     % Resistance temperature constant
+    ix = {0.01, 'A/cm^2'}; % Gas crossover
+end
+parameters (Access=private)
+    F = {96485, 'C/mol'};
+    Rg = {8.314, 'J/(mol*K)'};
+    Mh = {2.016e-3, 'kg/mol'};
+    Vtn = {1.481, 'V'};
+end
+variables
+    i = {0, 'A'};
+    v = {120, 'V'};
+    q = {0, 'W'};
+end
+branches
+    i : p.i -> n.i;
+    q : H.Q -> *;
+end
+equations
+    let
+        d = i/A;
+        b = Rg*H.T/F;
+        y = d/(2*i0);
+        x = if abs(i) > {1, 'A'}, ix else {0, 'A/cm^2'} end; % valves close when idle
+        E = {1.229, 'V'}-{0.85e-3, 'V/K'}*(H.T-{298.15, 'K'})+b/2*log(pr*sqrt(0.21));
+        Vc = E+b/al*log(y+sqrt(y^2+1))+R0*exp(Rt*(1/H.T-1/{333.15, 'K'}))*d;
+    in
+        v == p.v-n.v;
+        v == cells*Vc;
+        h2 == cells*(d-x)*A*Mh/(2*F);
+        q == -(cells*i*(Vc-Vtn)+cells*x*A*Vtn);
+    end
+end
+end
